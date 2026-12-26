@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Point, Run, Trail } from "../types";
-import { progressionInsights } from "./progressionInsights";
+import { newestFirst } from "./analysis";
+import { nextGoal, progressionInsights } from "./progressionInsights";
 
 const points: Point[] = [
   { lat: 41, lon: -8, ele: 500, time: 0 },
@@ -82,5 +83,31 @@ describe("progressionInsights", () => {
     expect(result.sectorTrends[0].name).toBe("Top");
     expect(result.sectorTrends[0].deltaToBest).toBe(0);
     expect(result.focusSector?.name).toBe("Top");
+  });
+
+  it("sets the next goal from the sector with most time to win back", () => {
+    const uneven = (id: string, date: string, split: number, total: number): Run => ({
+      ...run(id, date, total),
+      points: points.map((point, i) => ({ ...point, time: [0, split, total][i] })),
+    });
+    const goal = nextGoal(
+      progressionInsights([uneven("a", "2026-01-01", 10, 25), uneven("b", "2026-01-02", 13, 26)], { trail }),
+    )!;
+    expect(goal.sector.name).toBe("Top");
+    expect(goal.gain).toBeCloseTo(3, 1);
+    expect(goal.target).toBeCloseTo(23, 1);
+  });
+
+  it("has no goal without anything to win back", () => {
+    expect(nextGoal(progressionInsights([]))).toBeNull();
+    expect(nextGoal(progressionInsights([run("a", "2026-01-01", 20)], { trail }))).toBeNull();
+  });
+
+  it("orders runs from the same day by GPS time", () => {
+    const later = run("later", "2026-01-01", 20);
+    later.points = later.points.map((point) => ({ ...point, time: point.time + 1_000 }));
+    const earlier = run("earlier", "2026-01-01", 22);
+    expect(progressionInsights([later, earlier]).latestRunId).toBe("later");
+    expect(newestFirst([earlier, later]).map((item) => item.id)).toEqual(["later", "earlier"]);
   });
 });

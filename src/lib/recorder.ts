@@ -63,3 +63,7 @@ export function clearRecording(scope: string): void {
     // Nothing to clear.
   }
 }
+
+export function recordingLabel(points: Point[]): string {
+  return `Gravação ${new Date(points[0]?.time ?? Date.now()).toLocaleString("pt-PT", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}`;
+}

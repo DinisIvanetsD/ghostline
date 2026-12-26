@@ -65,8 +65,9 @@ The public build is published at [dinisivanetsd.github.io/ghostline](https://din
 4. Edit your **Rider profile**, then add/edit bikes in **Bike garage**.
 5. Create a trail in **Trails**, or import its GPX/FIT route. Set interior sector boundaries as fractions, e.g. `0.25, 0.5, 0.75`, and name the sectors. Start and finish are included automatically.
 6. **Import run** accepts timestamped GPX and Garmin FIT descents. Use **Try a sample GPX** to download a synthetic sample, then import it against Mundial da Santa Marta or your empty new trail. The first run defines an empty trail's geometry. Secret Spot Sameiro uses the rider-defined finish gate (`41.5628056, -8.3732222`) and accepts either marked uphill start; GPS points captured after the endpoint are clipped automatically.
-7. Export or restore a JSON backup from **Rider profile**. After the first visit, the workspace shell can reopen offline; map tiles still need a connection.
-8. Open **Video lab**, choose an MP4/MOV/WebM clip from DJI Mimo, select the matching FIT/GPX run, mark the GPS start and finish for drift-resistant sync, scan pauses, jump between sector windows or GPS riding signals, and export a local WebM overlay. Download the edit plan when you are ready to cut the footage elsewhere.
+7. On a phone, tap **Gravar** at the trailhead. The clock starts when you leave the start gate and stops at the finish; review the run before saving. Keep the screen on, as browsers stop GPS in the background. Saving shows the result against your previous best, and the analysis page sets one goal for the next descent.
+8. Export or restore a JSON backup from **Rider profile**. After the first visit, the workspace shell can reopen offline; map tiles still need a connection.
+9. Open **Video lab**, choose an MP4/MOV/WebM clip from DJI Mimo, select the matching FIT/GPX run, mark the GPS start and finish for drift-resistant sync, scan pauses, jump between sector windows or GPS riding signals, and export a local WebM overlay. Download the edit plan when you are ready to cut the footage elsewhere.
 
 The seeded trail references follow the rider's Santa Marta das Cortiças setup. Public Trailforks pages identify the network as Santa Marta, Braga: [Freeride](https://www.trailforks.com/trails/freeride-8627/), [Mundial](https://www.trailforks.com/trails/mundial-835186/) and [Secret Spot](https://www.trailforks.com/trails/secret-spot-234073/). Trailforks requires a login to download the source GPX, so the demo keeps clearly marked synthetic geometry around the public trailheads.
 
@@ -97,6 +98,7 @@ The seeded trail references follow the rider's Santa Marta das Cortiças setup. 
 - `src/lib/gpsQuality.ts`: deterministic GPS spike/gap classification shared by imports, telemetry and riding-event detection.
 - `src/lib/progressionInsights.ts`: trail-scoped progression, recent average, consistency and sector trend calculations.
 - `src/lib/gpx.ts` and `src/lib/fit.ts`: import boundaries; untrusted files become validated points.
+- `src/lib/liveRun.ts`: pure start/finish gate detection for live recordings, also replayed to recover interrupted ones.
 - `src/lib/routeMatch.ts`: bounded geometric compatibility checks plus explicit physical finish gates for trails whose GPS capture commonly continues after the run.
 - `src/lib/storage.ts`: versioned local persistence and backup validation.
 - `src/lib/cloudSync.ts`, `src/lib/supabase.ts`, `supabase/schema.sql`: optional Supabase authentication, row-level-secured workspace sync, and private video-storage policy.

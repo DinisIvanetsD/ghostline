@@ -1,6 +1,7 @@
 import type { Point, Trail } from "../types";
 const R = 6_371_000;
-const distance = (
+/** Metres between two nearby places. */
+export const distance = (
   a: Pick<Point, "lat" | "lon">,
   b: Pick<Point, "lat" | "lon">,
 ) => {
@@ -89,6 +90,14 @@ function nearest(
       };
   }
   return best;
+}
+
+/** Distance from a place to the route, and metres along it at the closest spot. */
+export function locateOnRoute(
+  route: Array<Pick<Point, "lat" | "lon">>,
+  point: Pick<Point, "lat" | "lon">,
+): { distance: number; progress: number } {
+  return nearest(point, route, cumulative(route));
 }
 
 /** Fraction of the route's length at the route point closest to `point`. */

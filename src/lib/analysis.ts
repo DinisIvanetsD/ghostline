@@ -262,6 +262,19 @@ function timeAtNearestPosition(
   return bestTime;
 }
 
+/** Newest first. Runs keep only a day as date, so GPS time orders the same day. */
+export function newestFirst(runs: Run[]): Run[] {
+  return runs
+    .map((run, order) => ({ run, order }))
+    .sort(
+      (a, b) =>
+        b.run.date.localeCompare(a.run.date) ||
+        (b.run.points[0]?.time ?? 0) - (a.run.points[0]?.time ?? 0) ||
+        b.order - a.order,
+    )
+    .map(({ run }) => run);
+}
+
 export function personalBest(runs: Run[], trailId: string, trail?: Trail): Run | undefined {
   const timed = runs
     .filter((r) => r.trailId === trailId)

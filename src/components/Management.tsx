@@ -1,4 +1,5 @@
 import {
+  useEffect,
   useMemo,
   useRef,
   useState,
@@ -23,7 +24,9 @@ import {
 import { parseGPX } from "../lib/gpx";
 import { loadStravaStreams, streamsToPoints, type StravaActivity } from "../lib/strava";
 import { StravaPicker } from "./StravaPicker";
+import type { Recording } from "./LiveRecorder";
 import { RunRecorder } from "./RunRecorder";
+import { matchLiveRun } from "../lib/liveRun";
 import { SectorPicker } from "./SectorPicker";
 import { TrailPoster } from "./TrailPoster";
 import { addGate, removeGate } from "../lib/sectorEdit";
@@ -971,11 +974,16 @@ export function ImportRun({
   cloud = false,
   scope = "guest",
   stravaVersion = 0,
+  recording,
+  onRecord,
 }: Props & {
   onImported: (trailId: string, runId: string) => void;
   cloud?: boolean;
   scope?: string;
   stravaVersion?: number;
+  /** A finished live recording to review. */
+  recording?: Recording | null;
+  onRecord: () => void;
 }) {
   /** Label of the loaded source: a file name or a Strava activity name. */
   const [file, setFile] = useState<{ name: string; recorded?: boolean } | null>(null);
@@ -1041,18 +1049,19 @@ export function ImportRun({
     }
   };
   /** Shared path for files and Strava: validate, detect the trail, clean GPS. */
-  const ingest = (parsed: Point[] | null | undefined, label: string) => {
+  const ingest = (parsed: Point[] | null | undefined, label: string, timedOn?: Trail) => {
     if (!parsed?.length || parsed.some((p: Point) => !p.time))
       throw new Error(
         "Este ficheiro não tem tempos utilizáveis. Escolhe uma exportação GPX ou FIT com tempos.",
       );
-    const detected = detectTrail(parsed, data.trails);
+    const detected = timedOn ? undefined : detectTrail(parsed, data.trails);
     const detectedTrail = !manuallySelectedTrail.current && detected?.match.confidence === "high" ? detected.trail : undefined;
     if (detectedTrail && detected) {
       setTrailId(detectedTrail.id);
       setTrailDetection({ name: detectedTrail.name, score: detected.match.score });
     }
-    const importTrail = detectedTrail ?? trail;
+    if (timedOn) setTrailId(timedOn.id);
+    const importTrail = timedOn ?? detectedTrail ?? trail;
     // Clip a configured physical finish before quality cleanup. DJI Mimo
     // captures often keep recording after the line; removing that tail
     // first prevents its final jump from pulling valid finish points out of
@@ -1071,6 +1080,24 @@ export function ImportRun({
     const firstTime = parsed[0]?.time;
     if (firstTime) setDate(new Date(firstTime).toISOString().slice(0, 10));
   };
+  const acceptRecording = ({ points: track, label, trailId: timedOn }: Recording) => {
+    reset();
+    try {
+      const known = data.trails.find((item) => item.id === timedOn);
+      // A recovered copy may still hold the wait at the start.
+      const live = known ? { trail: known, points: track } : matchLiveRun(track, data.trails);
+      ingest(live?.points ?? track, label, live?.trail);
+      setFile({ name: label, recorded: true });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Não foi possível usar esta gravação.");
+    }
+  };
+  const reviewed = useRef<Recording | null>(null);
+  useEffect(() => {
+    if (!recording || reviewed.current === recording) return;
+    reviewed.current = recording;
+    acceptRecording(recording);
+  });
   const save = (e: FormEvent) => {
     e.preventDefault();
     if (!points || !file) return setError("Escolhe primeiro uma run GPX ou FIT.");
@@ -1205,15 +1232,14 @@ export function ImportRun({
         accept=".gpx,.fit,application/gpx+xml,application/octet-stream"
         onChange={choose}
       />
-      <RunRecorder
-        scope={scope}
-        disabled={loading}
-        onFinish={(track, label) => {
-          reset();
-          ingest(track, label);
-          setFile({ name: label, recorded: true });
-        }}
-      />
+      {!file?.recorded && (
+        <RunRecorder
+          scope={scope}
+          disabled={loading}
+          onStart={onRecord}
+          onRecover={(track, label) => acceptRecording({ points: track, label })}
+        />
+      )}
       <StravaPicker cloud={cloud} version={stravaVersion} disabled={loading} onPick={(activity) => void importStrava(activity)} />
       {file && points && (
         <div className="file-preview">
