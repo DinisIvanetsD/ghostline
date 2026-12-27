@@ -11,7 +11,7 @@ appId: io.github.dinisivanetsd.ghostline
 - repeat:
     times: 3
     while:
-      visible: "Rever e guardar"
+      notVisible: "Pré-visualização"
     commands:
       - tapOn: "Rever e guardar"
       - waitForAnimationToEnd:

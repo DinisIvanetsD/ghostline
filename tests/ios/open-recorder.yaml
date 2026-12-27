@@ -6,13 +6,15 @@ appId: io.github.dinisivanetsd.ghostline
 - extendedWaitUntil:
     visible: "Ver a demonstração sem conta.*"
     timeout: 60000
+- waitForAnimationToEnd:
+    timeout: 15000
 - takeScreenshot: 01-conta
 - scrollUntilVisible:
     element: "Ver a demonstração sem conta.*"
 - repeat:
     times: 3
     while:
-      visible: "Ver a demonstração sem conta.*"
+      notVisible: "Gravar"
     commands:
       - tapOn: "Ver a demonstração sem conta.*"
       - waitForAnimationToEnd:
@@ -24,7 +26,7 @@ appId: io.github.dinisivanetsd.ghostline
 - repeat:
     times: 3
     while:
-      visible: "Gravar"
+      notVisible: "Na partida|À espera da partida"
     commands:
       - tapOn: "Gravar"
       - waitForAnimationToEnd:

@@ -4526,3 +4526,6 @@ h1 { text-transform: uppercase; }
   .history-panel tbody tr:not(.row-open) td:nth-child(4), .history-panel tbody tr:not(.row-open) td:nth-child(7) { display: none; }
   .row-more { display: inline-flex; position: absolute; top: 9px; right: -4px; width: 44px; height: 44px; border: 0; background: none; }
 }
+
+/* A slow press, such as with gloves, must press the button and not select its label. */
+button { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }

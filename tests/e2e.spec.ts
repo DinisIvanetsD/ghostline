@@ -866,3 +866,11 @@ test("account: nothing sits under the iPhone status bar", async ({ page }) => {
   // Only the header at the very top clears the status bar; the row below it must not.
   expect((await page.locator(".topbar").boundingBox())!.height).toBeLessThan(80);
 });
+
+test("a slow press on a button never selects its text", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const selectable = await page
+    .locator("button")
+    .evaluateAll((buttons) => buttons.filter((button) => getComputedStyle(button).userSelect !== "none").length);
+  expect(selectable).toBe(0);
+});
