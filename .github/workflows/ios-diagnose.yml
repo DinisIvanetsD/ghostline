@@ -1,0 +1,51 @@
+name: Diagnose taps
+on:
+  push:
+    branches: ["claude/ghostline-ios"]
+    paths: [".github/workflows/ios-diagnose.yml", "tests/ios/diag*"]
+permissions:
+  contents: read
+jobs:
+  diagnose:
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run ios:sync
+      - run: |
+          cp tests/ios/diag.js ios/App/App/public/diag.js
+          sed -i '' 's#<head>#<head><script src="./diag.js"></script>#' ios/App/App/public/index.html
+      - name: Start an iPhone simulator
+        run: |
+          id=$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name | startswith("iPhone"))][0].udid')
+          xcrun simctl boot "$id"
+          echo "SIMULATOR=$id" >> "$GITHUB_ENV"
+      - name: Build for the simulator
+        run: |
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator \
+            -destination "id=$SIMULATOR" -derivedDataPath build build -quiet
+      - name: Install Maestro
+        run: |
+          curl -fsSL https://get.maestro.mobile.dev | bash
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+      - name: Observe taps
+        run: |
+          xcrun simctl bootstatus "$SIMULATOR"
+          app=build/Build/Products/Debug-iphonesimulator/App.app
+          xcrun simctl install booted "$app"
+          for n in 1 2 3; do maestro test -e NAME=base$n tests/ios/diag.yaml || true; done
+          (echo 'window.__variant="nohover";document.addEventListener("DOMContentLoaded",()=>{const s=document.createElement("style");s.textContent=".text-button:hover{color:var(--muted)!important}";document.head.append(s)});'; cat tests/ios/diag.js) > "$app/public/diag.js"
+          xcrun simctl install booted "$app"
+          for n in 1 2 3; do maestro test -e NAME=nohover$n tests/ios/diag.yaml || true; done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: diagnose-screens
+          path: |
+            *.png
+            ~/.maestro/tests/**
