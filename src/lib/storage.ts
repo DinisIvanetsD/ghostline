@@ -1,3 +1,4 @@
+import { saveFile } from "./saveFile";
 import { analyze } from "./analysis";
 import {
   createDemoData,
@@ -479,15 +480,9 @@ export function parseBackup(text: string): AppData {
   if (!text.trim()) fail("backup is empty");
   return validateData(JSON.parse(text));
 }
-export function downloadData(data: AppData): void {
-  const url = URL.createObjectURL(
-    new Blob([JSON.stringify(validateData(data), null, 2)], {
-      type: "application/json",
-    }),
+export function downloadData(data: AppData): Promise<void> {
+  return saveFile(
+    new Blob([JSON.stringify(validateData(data), null, 2)], { type: "application/json" }),
+    "ghostline-backup.json",
   );
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = "ghostline-backup.json";
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

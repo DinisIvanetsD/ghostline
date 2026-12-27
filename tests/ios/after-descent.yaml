@@ -1,0 +1,14 @@
+appId: io.github.dinisivanetsd.ghostline
+---
+- pressKey: lock
+- launchApp:
+    stopApp: false
+- extendedWaitUntil:
+    visible: "Chegaste"
+    timeout: 20000
+- takeScreenshot: 04-chegada
+- tapOn: "Rever e guardar"
+- extendedWaitUntil:
+    visible: "Pré-visualização"
+    timeout: 20000
+- takeScreenshot: 05-rever

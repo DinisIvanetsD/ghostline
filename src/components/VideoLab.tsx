@@ -1,3 +1,4 @@
+import { saveFile } from "../lib/saveFile";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Camera,
@@ -85,24 +86,11 @@ function fractionAtTime(telemetry: ReturnType<typeof analyze>, elapsed: number) 
 }
 
 function downloadEditPlan(payload: object, filename: string) {
-  const blob = new Blob([JSON.stringify(payload, null, 2)], {
-    type: "application/json",
-  });
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement("a");
-  anchor.href = url;
-  anchor.download = filename;
-  anchor.click();
-  URL.revokeObjectURL(url);
+  downloadBlob(new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" }), filename);
 }
 
 function downloadBlob(blob: Blob, filename: string) {
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement("a");
-  anchor.href = url;
-  anchor.download = filename;
-  anchor.click();
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  void saveFile(blob, filename);
 }
 
 function rideWindowLabel(window: RideWindow | null): string {
