@@ -4,6 +4,9 @@ import type { GpsFix } from "./recorder";
 
 const BackgroundGeolocation = registerPlugin<BackgroundGeolocationPlugin>("BackgroundGeolocation");
 
+/** Older positions may be from somewhere else, such as the drive to the trail. */
+const MAX_FIX_AGE_MS = 10_000;
+
 /** True in the iPhone app, false in a browser or home-screen web app. */
 export const isNativeApp = () => Capacitor.isNativePlatform();
 
@@ -32,13 +35,15 @@ export function watchGps(onFix: (fix: GpsFix) => void, onError: (reason: "denied
       backgroundTitle: "Ghostline",
       backgroundMessage: "A gravar a descida.",
       requestPermissions: true,
-      stale: false,
+      // iOS may deliver only one fix to a rider standing still, taken just before
+      // this call. Accept it and drop old ones below.
+      stale: true,
       distanceFilter: 0,
     },
     (location, error) => {
       if (!active) return;
       if (error) onError(error.code === "NOT_AUTHORIZED" ? "denied" : "lost");
-      else if (location)
+      else if (location && Date.now() - (location.time ?? Date.now()) <= MAX_FIX_AGE_MS)
         onFix({
           latitude: location.latitude,
           longitude: location.longitude,
