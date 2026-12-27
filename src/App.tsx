@@ -7,6 +7,8 @@ import {
   Check,
   Clapperboard,
   ChevronDown,
+  Circle,
+  Ellipsis,
   CircleAlert,
   Download,
   Flag,
@@ -30,6 +32,7 @@ import {
   courseDuration,
   formatDelta,
   formatTime,
+  newestFirst,
   personalBest,
   sectorTimes,
   splitLeadIn,
@@ -44,8 +47,9 @@ import {
   readStorageWarning,
   validateData,
 } from "./lib/storage";
+import { riderWorkspace } from "./lib/riderWorkspace";
 import { downloadGPX } from "./lib/export";
-import { progressionInsights } from "./lib/progressionInsights";
+import { nextGoal, progressionInsights } from "./lib/progressionInsights";
 import { CONDITION_LABELS, CONDITIONS, difficultyLabel } from "./lib/labels";
 import { cleanTrack, MAX_BELIEVABLE_SPEED_KMH } from "./lib/gpsQuality";
 import { TrailMap } from "./components/TrailMap";
@@ -57,6 +61,8 @@ import { getSupabaseClient, supabaseConfigured } from "./lib/supabase";
 import { createPrivateRunShare } from "./lib/runSharing";
 import { SharedRunPage } from "./components/SharedRunPage";
 import { Leaderboard } from "./components/Leaderboard";
+import { RunResult } from "./components/RunResult";
+import type { Recording } from "./components/LiveRecorder";
 import { TrailPoster } from "./components/TrailPoster";
 import { finishStravaConnect, readStravaCallback } from "./lib/strava";
 
@@ -64,6 +70,7 @@ const Garage = lazy(() => import("./components/Management").then((module) => ({ 
 const ProfileSettings = lazy(() => import("./components/Management").then((module) => ({ default: module.ProfileSettings })));
 const TrailManager = lazy(() => import("./components/Management").then((module) => ({ default: module.TrailManager })));
 const ImportRun = lazy(() => import("./components/Management").then((module) => ({ default: module.ImportRun })));
+const LiveRecorder = lazy(() => import("./components/LiveRecorder").then((module) => ({ default: module.LiveRecorder })));
 const VideoLab = lazy(() => import("./components/VideoLab").then((module) => ({ default: module.VideoLab })));
 // MapLibre is large; it loads only when the analysis page shows the 3D stage.
 const Terrain3D = lazy(() => import("./components/Terrain3D").then((module) => ({ default: module.Terrain3D })));
@@ -122,7 +129,10 @@ export default function App() {
     supabaseConfigured ? null : getSession(),
   );
   const scope = session?.userId ?? GUEST_SCOPE;
-  const [data, setData] = useState<AppData>(() => loadData(getSession()?.userId ?? GUEST_SCOPE)),
+  const [data, setData] = useState<AppData>(() => {
+      const userId = getSession()?.userId;
+      return userId ? riderWorkspace(loadData(userId)) : loadData(GUEST_SCOPE);
+    }),
     [page, setPage] = useState<Page>("analysis"),
     [trailId, setTrailId] = useState(data.trails[0]?.id ?? ""),
     [runId, setRunId] = useState(""),
@@ -133,6 +143,11 @@ export default function App() {
     [historyQuery, setHistoryQuery] = useState(""),
     [historyConditions, setHistoryConditions] = useState<RunConditions | "">("");
   const [playing, setPlaying] = useState(false);
+  const [recorderOpen, setRecorderOpen] = useState(false);
+  const [recording, setRecording] = useState<Recording | null>(null);
+  /** The run just saved, and the best run it was chasing. */
+  const [result, setResult] = useState<{ runId: string; previousBestId?: string } | null>(null);
+  const [openRunId, setOpenRunId] = useState("");
   // 2D first: the sector gates read at a glance; 3D is the rider's choice.
   const [mapView, setMapView] = useState<"2d" | "3d">("2d");
   // Rendered twice: beside the run pickers on wide screens, right above the map on phone.
@@ -202,10 +217,7 @@ export default function App() {
   }, []);
   const trail = data.trails.find((t) => t.id === trailId) ?? data.trails[0];
   const runs = useMemo(
-    () =>
-      data.runs
-        .filter((r) => r.trailId === trail?.id)
-        .sort((a, b) => b.date.localeCompare(a.date)),
+    () => newestFirst(data.runs.filter((r) => r.trailId === trail?.id)),
     [data.runs, trail],
   );
   const durations = useMemo(
@@ -291,6 +303,7 @@ export default function App() {
     () => progressionInsights(runs, { trail, recentWindow: 5 }),
     [runs, trail],
   );
+  const goal = useMemo(() => nextGoal(progression), [progression]);
   const historyRuns = useMemo(
     () =>
       runs.filter(
@@ -356,15 +369,20 @@ export default function App() {
           const checked = validateData(remote.data);
           nextData = mergeWorkspaceRecords(nextData, checked);
         }
+        nextData = riderWorkspace(nextData);
         await cloudSync.push(auth.session.access_token, nextSession.userId, nextData);
       }
     } catch (error) {
       cloudWarning = error instanceof Error ? `Sessão iniciada; a sincronização precisa de atenção: ${error.message}` : "Sessão iniciada; a sincronização precisa de atenção.";
     }
     try {
+      nextData = riderWorkspace(nextData);
       saveData(nextData, nextSession.userId);
       setData(nextData);
       setSession(nextSession);
+      setTrailId(nextData.trails[0]?.id ?? "");
+      setRunId("");
+      setCompareId("pb");
       setGuestMode(false);
       setGuest(false);
       setPage("analysis");
@@ -457,6 +475,27 @@ export default function App() {
       />
     );
   }
+  if (recorderOpen)
+    return (
+      <Suspense fallback={pageLoading}>
+        <LiveRecorder
+          scope={scope}
+          trails={data.trails}
+          initialTrailId={trail?.id ?? ""}
+          onClose={() => setRecorderOpen(false)}
+          onFinish={(finished) => {
+            setRecording(finished);
+            setRecorderOpen(false);
+            setPage("import");
+          }}
+        />
+      </Suspense>
+    );
+  const openRecorder = () => {
+    setPlaying(false);
+    setRecording(null);
+    setRecorderOpen(true);
+  };
   return (
     <div className="app-shell">
       <aside className="sidebar">
@@ -533,7 +572,7 @@ export default function App() {
                   : "Espaço neste dispositivo"}
             </span>
             <button
-              className="button primary"
+              className="button primary topbar-import"
               onClick={() => setPage("import")}
             >
               <Plus size={16} />
@@ -553,6 +592,14 @@ export default function App() {
                 <X size={16} />
               </button>
             </div>
+          )}
+          {page === "analysis" && run && trail && result?.runId === run.id && (
+            <RunResult
+              run={run}
+              trail={trail}
+              previousBest={runs.find((r) => r.id === result.previousBestId)}
+              onClose={() => setResult(null)}
+            />
           )}
           {(page === "analysis" || page === "history") && (
             <>
@@ -580,7 +627,7 @@ export default function App() {
                     <span className="trail-location">
                       {trail?.location ?? "Sem pistas"}{" "}
                       <span>•</span> {difficultyLabel(trail?.difficulty)} <span>•</span>{" "}
-                      {runs.length} runs
+                      {runs.length} {runs.length === 1 ? "run" : "runs"}
                       {data.demo && run?.synthetic && (
                         <>
                           {" "}
@@ -643,9 +690,12 @@ export default function App() {
               <section className="panel empty-state">
                 <Ghost size={40} />
                 <h2>Sem runs nesta pista</h2>
-                <p>Importa um GPX ou FIT com tempos.</p>
+                <p>Grava uma descida com o telemóvel ou importa um GPX ou FIT com tempos.</p>
+                <button className="button primary" onClick={openRecorder}>
+                  Gravar descida
+                </button>
                 <button
-                  className="button primary"
+                  className="button secondary"
                   onClick={() => setPage("import")}
                 >
                   Importar run
@@ -849,6 +899,16 @@ export default function App() {
                         <Share2 size={14} /> Partilhar resultado
                       </button>
                     </section>
+                    {goal && (
+                      <section className="panel goal-panel">
+                        <span><Target size={15} /> Próxima descida</span>
+                        <strong>Aponta a {formatTime(goal.target)}</strong>
+                        <p>
+                          Recupera {goal.gain.toFixed(1).replace(".", ",")} s em S{goal.sector.index + 1} · {goal.sector.name}. Já o
+                          fizeste em {formatTime(goal.sector.best)}.
+                        </p>
+                      </section>
+                    )}
                     <section className="sector-panel">
                       <div className="section-heading">
                         <h2>Tempos por setor</h2>
@@ -1092,15 +1152,23 @@ export default function App() {
                           const delta =
                             t - (pb ? (durations.get(pb.id) ?? courseDuration(pb, trail)) : 0);
                           return (
-                            <tr key={r.id}>
+                            <tr key={r.id} className={openRunId === r.id ? "row-open" : ""}>
                               <td>
-                                <strong>{r.name}</strong>
+                                <button className="run-link" onClick={() => selectRun(r)}>{r.name}</button>
                                 {r.id === pb?.id && (
                                   <span className="pb-badge">
                                     <Trophy size={12} />
                                     PB
                                   </span>
                                 )}
+                                <button
+                                  className="icon-button row-more"
+                                  aria-label={`Opções de ${r.name}`}
+                                  aria-expanded={openRunId === r.id}
+                                  onClick={() => setOpenRunId(openRunId === r.id ? "" : r.id)}
+                                >
+                                  <Ellipsis size={18} />
+                                </button>
                               </td>
                               <td>
                                 {new Date(r.date).toLocaleDateString("pt-PT", {
@@ -1345,9 +1413,16 @@ export default function App() {
                 cloud={session?.provider === "supabase"}
                 scope={scope}
                 stravaVersion={stravaVersion}
+                recording={recording}
+                onRecord={openRecorder}
                 onImported={(tid, rid) => {
+                  const best = personalBest(data.runs, tid, data.trails.find((t) => t.id === tid));
+                  setRecording(null);
+                  setResult({ runId: rid, previousBestId: best?.id });
                   selectTrail(tid);
                   setRunId(rid);
+                  // Chase the previous best, or a new record would compare with itself.
+                  if (best && !best.synthetic) setCompareId(best.id);
                   setPage("analysis");
                 }}
               />
@@ -1360,6 +1435,9 @@ export default function App() {
             <span>Rotas Trailforks · altitude EU-DEM · mapa © OpenStreetMap</span>
           </footer>
         </main>
+        <button className="button primary record-fab" onClick={openRecorder}>
+          <Circle size={16} /> Gravar
+        </button>
       </div>
     </div>
   );

@@ -4461,3 +4461,68 @@ h1 { text-transform: uppercase; }
 .trail-rail:has(.trail-chip:hover) .trail-chip:not(:hover) { opacity: .6; }
 @media (max-width: 700px) { .trail-chip { flex-basis: 150px; } .trail-chip > span { font-size: 15px; } }
 @media (prefers-reduced-motion: reduce) { .trail-chip { transition: none; } .trail-chip:hover { transform: none; } }
+
+/* --- Trailside: record, result, goal --- */
+.live-recorder { min-height: 100dvh; box-sizing: border-box; max-width: 620px; margin: 0 auto; padding: calc(16px + env(safe-area-inset-top)) 20px calc(20px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 20px; }
+.live-recorder header { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+.live-recorder header label { min-width: 0; flex: 1; }
+.live-recorder header select { width: 100%; min-height: 48px; padding: 0 12px; border: 1px solid #3a4254; border-radius: 6px; background: #151922; color: var(--text); font-size: 16px; }
+.live-recorder header strong { font: 800 24px "Big Shoulders Display", "Public Sans", sans-serif; text-transform: uppercase; }
+.live-recorder .icon-button { flex: none; width: 48px; height: 48px; }
+.live-recorder-body { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 14px; text-align: center; }
+.live-recorder-status { margin: 0; font-size: 20px; font-weight: 600; color: var(--muted); }
+.live-recorder-status.running { color: var(--accent); }
+.live-recorder-status.finished { color: #6fd6a0; }
+.live-recorder-time { font: 800 clamp(84px, 29vw, 170px)/1 "Big Shoulders Display", "Public Sans", sans-serif; font-variant-numeric: tabular-nums; }
+.live-recorder .run-recorder-live { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 10px; }
+.live-recorder .run-recorder-live b { font-size: 24px; }
+.live-recorder .run-recorder-live b.lost { color: #ff8a6b; }
+.live-recorder-actions { display: grid; gap: 12px; text-align: center; }
+.live-recorder-actions .button { min-height: 68px; justify-content: center; font-size: 20px; }
+.record-fab { display: none; }
+
+.run-result { position: relative; display: flex; align-items: center; gap: 32px; margin: 18px 0; padding: 18px 60px 18px 24px; border-color: var(--accent); }
+.run-result p { margin: 0; line-height: 1.7; }
+.run-result .icon-button { position: absolute; top: 10px; right: 10px; }
+.run-result-title { display: flex; align-items: center; gap: 8px; color: var(--accent); font-size: 14px; }
+.run-result-time { display: block; font: 800 52px/1 "Big Shoulders Display", "Public Sans", sans-serif; font-variant-numeric: tabular-nums; }
+
+.goal-panel { padding: 16px 18px; }
+.goal-panel span { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 12px; }
+.goal-panel strong { display: block; margin: 6px 0 4px; font: 800 26px/1.1 "Big Shoulders Display", "Public Sans", sans-serif; text-transform: uppercase; color: var(--accent); }
+.goal-panel p { margin: 0; color: var(--muted); font-size: 13px; }
+.timing-panel { padding-bottom: 18px; }
+
+.run-link { padding: 0; border: 0; background: none; color: var(--text); font: inherit; font-weight: 600; text-align: left; cursor: pointer; }
+.run-link:hover { color: var(--accent); }
+.row-more { display: none; }
+
+@media (max-width: 700px) {
+  .record-fab { display: inline-flex; position: fixed; z-index: 1000; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom)); min-height: 52px; padding: 0 22px; border-radius: 26px; font-size: 16px; box-shadow: 0 4px 18px rgba(0, 0, 0, .55); }
+  .record-fab svg { fill: currentColor; }
+  main:not(.live-recorder) { padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
+  .topbar .topbar-import { background: transparent; border: 1px solid #3a4254; color: var(--text); }
+
+  .run-result { flex-direction: column; align-items: flex-start; gap: 10px; margin: 0 0 14px; padding: 16px; }
+  .goal-panel { order: 1; align-self: stretch; }
+
+  /* The run time belongs on the first screen. */
+  main:not(.live-recorder) { padding-top: 12px; }
+  .analysis-grid { gap: 12px; }
+  .trail-hero { min-height: 0; margin: 0 0 6px; padding: 14px; gap: 10px; }
+  .trail-rail { gap: 8px; margin: 0; padding: 4px 0 6px; }
+  .trail-chip { flex: 0 0 auto; padding: 0; min-height: 40px; justify-content: center; }
+  .trail-chip .trail-chip-poster { display: none; }
+  .comparison-toolbar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 8px 0 12px; }
+  .run-picker select { text-overflow: ellipsis; }
+
+  /* History: two short lines per run; the rest opens on demand. */
+  .history-panel tbody { gap: 0; }
+  .history-panel tbody tr { position: relative; grid-template-areas: "run run time" "date bike delta" "piso piso piso" "actions actions actions"; grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px 10px; padding: 12px 46px 12px 0; border: 0; border-bottom: 1px solid #262c39; border-radius: 0; }
+  .history-panel tbody td:nth-child(2), .history-panel tbody td:nth-child(3) { color: var(--muted); font-size: 12px; }
+  .history-panel tbody td:nth-child(5) { align-items: flex-end; font-size: 15px; color: var(--text); }
+  .history-panel tbody td:nth-child(6) { font-size: 12px; }
+  .history-panel tbody td:nth-child(2)::before, .history-panel tbody td:nth-child(3)::before, .history-panel tbody td:nth-child(5)::before { content: none; }
+  .history-panel tbody tr:not(.row-open) td:nth-child(4), .history-panel tbody tr:not(.row-open) td:nth-child(7) { display: none; }
+  .row-more { display: inline-flex; position: absolute; top: 9px; right: -4px; width: 44px; height: 44px; border: 0; background: none; }
+}

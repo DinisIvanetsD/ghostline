@@ -44,7 +44,8 @@ type TimedRun = { run: Run; duration: number; order: number };
 
 /**
  * Build small, UI-agnostic progression metrics for runs belonging to one trail.
- * Runs are ordered by their recorded date; ties retain their input order.
+ * Runs are ordered by their recorded date; runs on the same day are
+ * ordered by GPS time, then by input order.
  */
 export function progressionInsights(
   runs: Run[],
@@ -78,7 +79,7 @@ export function progressionInsights(
     if (Number.isFinite(aTime) && Number.isFinite(bTime) && aTime !== bTime)
       return aTime - bTime;
     if (a.run.date !== b.run.date) return a.run.date.localeCompare(b.run.date);
-    return a.order - b.order;
+    return (a.run.points[0]?.time ?? 0) - (b.run.points[0]?.time ?? 0) || a.order - b.order;
   });
 
   const latest = timed[timed.length - 1];
@@ -133,6 +134,20 @@ export function progressionInsights(
     focusSector,
     sectorTrends,
   };
+}
+
+export interface NextGoal {
+  target: number;
+  /** Seconds to win back in one sector. */
+  gain: number;
+  sector: SectorTrend;
+}
+
+/** One sector to work on: repeat the rider's own best there on the latest run. */
+export function nextGoal(insights: ProgressionInsights): NextGoal | null {
+  const { focusSector: sector, latestDuration } = insights;
+  if (!sector || latestDuration === null || !(sector.deltaToBest >= 0.1)) return null;
+  return { target: latestDuration - sector.deltaToBest, gain: sector.deltaToBest, sector };
 }
 
 function buildSectorTrends(timed: TimedRun[], trail?: Trail): SectorTrend[] {

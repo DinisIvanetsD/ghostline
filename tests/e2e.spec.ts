@@ -714,7 +714,23 @@ test("a guest's edits never reach the next account on this browser", async ({ pa
   await page.getByRole("button", { name: "Criar conta" }).last().click();
   await expect(page.getByText("Conta neste dispositivo")).toBeVisible();
   await open(page, "Histórico");
-  await expect(page.getByLabel("Piso de Run 07 · A fundo")).toHaveValue("");
+  // The account starts clean: no sample runs, with or without the guest's edits.
+  await expect(page.locator("tbody tr")).toHaveCount(0);
+});
+
+test("account: starts with the real trails and none of the sample runs or bikes", async ({ page }) => {
+  await page.getByLabel("Nome").fill("Ana Silva");
+  await page.getByLabel("Email").fill("ana@example.com");
+  await page.getByLabel("Palavra-passe", { exact: true }).fill("descida-123");
+  await page.getByLabel("Confirmar palavra-passe").fill("descida-123");
+  await page.getByRole("button", { name: "Criar conta" }).last().click();
+  await expect(page.getByRole("heading", { name: "Sem runs nesta pista" })).toBeVisible();
+  await expect(page.getByLabel("Pista selecionada").locator("option")).toHaveCount(3);
+  await open(page, "Garagem");
+  await expect(page.getByRole("heading", { name: "A minha bike" })).toBeVisible();
+  await expect(page.getByText("Enduro 29")).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Sem runs nesta pista" })).toBeVisible();
 });
 
 test("shares a run result as an image card", async ({ page }) => {
@@ -740,4 +756,98 @@ test("tags a run as wet, filters by surface and chases a same-surface Ghost", as
   await page.reload();
   await open(page, "Histórico");
   await expect(page.getByLabel("Piso de Run 07 · A fundo")).toHaveValue("wet");
+});
+
+/** Feed GPS fixes by hand, so a descent does not take real minutes. */
+async function fakeGps(page: Page) {
+  await page.addInitScript(() => {
+    const listeners = new Set<PositionCallback>();
+    Object.defineProperty(navigator, "geolocation", {
+      configurable: true,
+      value: {
+        watchPosition: (listener: PositionCallback) => { listeners.add(listener); return 1; },
+        clearWatch: () => listeners.clear(),
+      },
+    });
+    (window as unknown as { gps: (fixes: number[][]) => void }).gps = (fixes) => {
+      for (const [latitude, longitude, altitude, timestamp] of fixes)
+        listeners.forEach((listener) => listener({ coords: { latitude, longitude, altitude, accuracy: 5 }, timestamp } as GeolocationPosition));
+    };
+  });
+  await page.reload();
+}
+const sendGps = (page: Page, fixes: number[][]) =>
+  page.evaluate((value) => (window as unknown as { gps: (f: number[][]) => void }).gps(value), fixes);
+async function descent(page: Page, start: number, factor = 1) {
+  const data = await demo(page);
+  const run = data.runs.filter((item) => item.trailId === "mundial")[0];
+  const first = run.points[0];
+  const wait = Array.from({ length: 60 }, (_, i) => [first.lat, first.lon, first.ele, start + i * 1000]);
+  const ride = run.points.map((p) => [p.lat, p.lon, p.ele, start + 60_000 + (p.time - first.time) * factor]);
+  return { wait, ride, seconds: ((run.points.at(-1)!.time - first.time) * factor) / 1000 };
+}
+
+test("phone recording starts and stops at the gates, then shows the result and next goal", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await fakeGps(page);
+  const save = async (start: number, factor: number) => {
+    await page.getByRole("button", { name: "Gravar", exact: true }).click();
+    await expect(page.getByRole("status")).toHaveText("À espera da partida");
+    const run = await descent(page, start, factor);
+    await sendGps(page, run.wait);
+    await expect(page.getByRole("status")).toHaveText("Na partida");
+    await sendGps(page, run.ride.slice(0, 40));
+    await expect(page.getByRole("status")).toHaveText("A gravar");
+    // Standing at the finish is not part of the run.
+    const last = run.ride.at(-1)!;
+    await sendGps(page, [...run.ride.slice(40), ...Array.from({ length: 30 }, (_, i) => [last[0], last[1], last[2], last[3] + (i + 1) * 1000])]);
+    await expect(page.getByRole("status")).toHaveText("Chegaste");
+    await page.getByRole("button", { name: "Rever e guardar" }).click();
+    await expect(page.locator(".file-preview")).toContainText("Gravação");
+    await page.getByRole("button", { name: "Guardar run" }).click();
+    const text = await page.locator(".run-result-time").innerText();
+    const [minutes, seconds] = text.split(":").map(Number);
+    expect(Math.abs(minutes * 60 + seconds - run.seconds)).toBeLessThan(4);
+  };
+  const start = Date.now() - 3_600_000;
+  await save(start, 1);
+  await expect(page.getByLabel("Resultado da run")).toContainText("Primeiro tempo nesta pista");
+  await save(start + 900_000, 0.95);
+  await expect(page.getByLabel("Resultado da run")).toContainText("Novo melhor tempo");
+  await expect(page.locator(".time-comparison")).toContainText("-");
+  await save(start + 1_800_000, 1.05);
+  await expect(page.getByLabel("Resultado da run")).toContainText("Maior perda");
+  await expect(page.locator(".goal-panel")).toContainText("Aponta a");
+  // Same-day runs: the last one ridden is the one shown after a reload.
+  await page.reload();
+  await expect(page.getByLabel("Run atual").locator("option")).toHaveCount(3);
+  await expect(page.locator(".time-comparison")).toContainText("+");
+  expect(await page.evaluate(() => localStorage.getItem("ghostline.recording.v1.guest"))).toBeNull();
+});
+
+test("opening the recorder never replaces an interrupted recording", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await fakeGps(page);
+  await page.getByRole("button", { name: "Gravar", exact: true }).click();
+  await page.getByRole("button", { name: "Começar já" }).click();
+  const run = await descent(page, Date.now() - 600_000);
+  await sendGps(page, run.ride.slice(0, 30));
+  await page.reload();
+  await page.getByRole("button", { name: "Gravar", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Gravação interrompida" })).toBeVisible();
+  await page.getByRole("button", { name: "Rever e guardar" }).click();
+  await expect(page.locator(".file-preview")).toContainText("Gravação");
+});
+
+test("the run time is on the first phone screen and history rows open on demand", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const box = await page.locator(".run-time").boundingBox();
+  expect(box!.y + box!.height).toBeLessThan(700);
+  await open(page, "Histórico");
+  const surface = page.getByLabel("Piso de Run 07 · A fundo");
+  await expect(surface).toBeHidden();
+  await page.getByRole("button", { name: "Opções de Run 07 · A fundo" }).click();
+  await expect(surface).toBeVisible();
+  await page.getByRole("button", { name: "Run 06 · Raízes rápidas", exact: true }).first().click();
+  await expect(page.getByLabel("Run atual")).toContainText("Run 06");
 });
