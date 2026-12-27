@@ -714,7 +714,23 @@ test("a guest's edits never reach the next account on this browser", async ({ pa
   await page.getByRole("button", { name: "Criar conta" }).last().click();
   await expect(page.getByText("Conta neste dispositivo")).toBeVisible();
   await open(page, "Histórico");
-  await expect(page.getByLabel("Piso de Run 07 · A fundo")).toHaveValue("");
+  // The account starts clean: no sample runs, with or without the guest's edits.
+  await expect(page.locator("tbody tr")).toHaveCount(0);
+});
+
+test("account: starts with the real trails and none of the sample runs or bikes", async ({ page }) => {
+  await page.getByLabel("Nome").fill("Ana Silva");
+  await page.getByLabel("Email").fill("ana@example.com");
+  await page.getByLabel("Palavra-passe", { exact: true }).fill("descida-123");
+  await page.getByLabel("Confirmar palavra-passe").fill("descida-123");
+  await page.getByRole("button", { name: "Criar conta" }).last().click();
+  await expect(page.getByRole("heading", { name: "Sem runs nesta pista" })).toBeVisible();
+  await expect(page.getByLabel("Pista selecionada").locator("option")).toHaveCount(3);
+  await open(page, "Garagem");
+  await expect(page.getByRole("heading", { name: "A minha bike" })).toBeVisible();
+  await expect(page.getByText("Enduro 29")).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Sem runs nesta pista" })).toBeVisible();
 });
 
 test("shares a run result as an image card", async ({ page }) => {

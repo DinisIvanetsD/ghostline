@@ -47,6 +47,7 @@ import {
   readStorageWarning,
   validateData,
 } from "./lib/storage";
+import { riderWorkspace } from "./lib/riderWorkspace";
 import { downloadGPX } from "./lib/export";
 import { nextGoal, progressionInsights } from "./lib/progressionInsights";
 import { CONDITION_LABELS, CONDITIONS, difficultyLabel } from "./lib/labels";
@@ -128,7 +129,10 @@ export default function App() {
     supabaseConfigured ? null : getSession(),
   );
   const scope = session?.userId ?? GUEST_SCOPE;
-  const [data, setData] = useState<AppData>(() => loadData(getSession()?.userId ?? GUEST_SCOPE)),
+  const [data, setData] = useState<AppData>(() => {
+      const userId = getSession()?.userId;
+      return userId ? riderWorkspace(loadData(userId)) : loadData(GUEST_SCOPE);
+    }),
     [page, setPage] = useState<Page>("analysis"),
     [trailId, setTrailId] = useState(data.trails[0]?.id ?? ""),
     [runId, setRunId] = useState(""),
@@ -365,15 +369,20 @@ export default function App() {
           const checked = validateData(remote.data);
           nextData = mergeWorkspaceRecords(nextData, checked);
         }
+        nextData = riderWorkspace(nextData);
         await cloudSync.push(auth.session.access_token, nextSession.userId, nextData);
       }
     } catch (error) {
       cloudWarning = error instanceof Error ? `Sessão iniciada; a sincronização precisa de atenção: ${error.message}` : "Sessão iniciada; a sincronização precisa de atenção.";
     }
     try {
+      nextData = riderWorkspace(nextData);
       saveData(nextData, nextSession.userId);
       setData(nextData);
       setSession(nextSession);
+      setTrailId(nextData.trails[0]?.id ?? "");
+      setRunId("");
+      setCompareId("pb");
       setGuestMode(false);
       setGuest(false);
       setPage("analysis");
@@ -681,9 +690,12 @@ export default function App() {
               <section className="panel empty-state">
                 <Ghost size={40} />
                 <h2>Sem runs nesta pista</h2>
-                <p>Importa um GPX ou FIT com tempos.</p>
+                <p>Grava uma descida com o telemóvel ou importa um GPX ou FIT com tempos.</p>
+                <button className="button primary" onClick={openRecorder}>
+                  Gravar descida
+                </button>
                 <button
-                  className="button primary"
+                  className="button secondary"
                   onClick={() => setPage("import")}
                 >
                   Importar run
