@@ -2,7 +2,7 @@ name: iPhone app
 on:
   push:
     branches: [main, "claude/ghostline-ios"]
-    paths: ["src/**", "ios/**", "public/**", "tests/ios/**", "!tests/ios/diag*", "package-lock.json", "capacitor.config.ts", "vite.config.ts", ".github/workflows/ios.yml"]
+    paths: ["src/**", "ios/**", "public/**", "tests/ios/**", "package-lock.json", "capacitor.config.ts", "vite.config.ts", ".github/workflows/ios.yml"]
   workflow_dispatch:
 permissions:
   contents: read

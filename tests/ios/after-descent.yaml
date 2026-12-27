@@ -1,5 +1,6 @@
 appId: io.github.dinisivanetsd.ghostline
 ---
+# Taps repeat because a busy simulator sometimes cancels a touch.
 - pressKey: lock
 - launchApp:
     stopApp: false
@@ -7,7 +8,14 @@ appId: io.github.dinisivanetsd.ghostline
     visible: "Chegaste"
     timeout: 20000
 - takeScreenshot: 04-chegada
-- tapOn: "Rever e guardar"
+- repeat:
+    times: 3
+    while:
+      visible: "Rever e guardar"
+    commands:
+      - tapOn: "Rever e guardar"
+      - waitForAnimationToEnd:
+          timeout: 5000
 - extendedWaitUntil:
     visible: "Pré-visualização"
     timeout: 20000

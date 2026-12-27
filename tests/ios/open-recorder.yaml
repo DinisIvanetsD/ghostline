@@ -1,5 +1,6 @@
 appId: io.github.dinisivanetsd.ghostline
 ---
+# Taps repeat because a busy simulator sometimes cancels a touch.
 - launchApp:
     stopApp: true
 - extendedWaitUntil:
@@ -8,12 +9,26 @@ appId: io.github.dinisivanetsd.ghostline
 - takeScreenshot: 01-conta
 - scrollUntilVisible:
     element: "Ver a demonstração sem conta.*"
-- tapOn: "Ver a demonstração sem conta.*"
+- repeat:
+    times: 3
+    while:
+      visible: "Ver a demonstração sem conta.*"
+    commands:
+      - tapOn: "Ver a demonstração sem conta.*"
+      - waitForAnimationToEnd:
+          timeout: 5000
 - extendedWaitUntil:
     visible: "Gravar"
     timeout: 20000
 - takeScreenshot: 02-analise
-- tapOn: "Gravar"
+- repeat:
+    times: 3
+    while:
+      visible: "Gravar"
+    commands:
+      - tapOn: "Gravar"
+      - waitForAnimationToEnd:
+          timeout: 5000
 - extendedWaitUntil:
     visible: "Na partida"
     timeout: 30000

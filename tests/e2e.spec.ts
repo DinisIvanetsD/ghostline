@@ -851,3 +851,18 @@ test("the run time is on the first phone screen and history rows open on demand"
   await page.getByRole("button", { name: "Run 06 · Raízes rápidas", exact: true }).first().click();
   await expect(page.getByLabel("Run atual")).toContainText("Run 06");
 });
+
+test("account: nothing sits under the iPhone status bar", async ({ page }) => {
+  await page.setViewportSize({ width: 402, height: 874 });
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Emulation.setSafeAreaInsetsOverride", { insets: { top: 62, bottom: 34 } });
+  const top = async (selector: string) => (await page.locator(selector).first().boundingBox())!.y;
+  await page.goto("/");
+  await expect(page.locator(".auth-card")).toBeVisible();
+  expect(await top(".auth-card")).toBeGreaterThanOrEqual(62);
+  await page.getByRole("button", { name: /Ver a demonstração sem conta/ }).click();
+  await expect(page.locator(".topbar")).toBeVisible();
+  expect(await top(".avatar")).toBeGreaterThanOrEqual(62);
+  // Only the header at the very top clears the status bar; the row below it must not.
+  expect((await page.locator(".topbar").boundingBox())!.height).toBeLessThan(80);
+});
