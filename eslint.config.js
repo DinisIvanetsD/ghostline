@@ -5,6 +5,7 @@ export default tseslint.config(
   {
     ignores: [
       "dist/**",
+      "ios/**",
       "node_modules/**",
       ".impeccable/**",
       ".agents/**",

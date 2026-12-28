@@ -1,0 +1,25 @@
+appId: io.github.dinisivanetsd.ghostline
+---
+# Taps repeat because a busy simulator sometimes cancels a touch. The repeat is
+# optional because the button may be gone by then; the next step still has to pass.
+- pressKey: lock
+- launchApp:
+    stopApp: false
+- extendedWaitUntil:
+    visible: "Chegaste"
+    timeout: 20000
+- takeScreenshot: 04-chegada
+- repeat:
+    times: 3
+    while:
+      notVisible: "Pré-visualização"
+    commands:
+      - tapOn:
+          text: "Rever e guardar"
+          optional: true
+      - waitForAnimationToEnd:
+          timeout: 5000
+- extendedWaitUntil:
+    visible: "Pré-visualização"
+    timeout: 20000
+- takeScreenshot: 05-rever

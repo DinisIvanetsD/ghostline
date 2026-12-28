@@ -9,6 +9,7 @@ import "@fontsource/public-sans/latin-ext-400.css";
 import "@fontsource/public-sans/latin-ext-600.css";
 import "@fontsource/public-sans/latin-ext-800.css";
 import App from "./App";
+import { isNativeApp } from "./lib/gps";
 import "./styles.css";
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
@@ -16,7 +17,7 @@ createRoot(document.getElementById("root")!).render(
   </StrictMode>,
 );
 
-if (import.meta.env.PROD && "serviceWorker" in navigator) {
+if (import.meta.env.PROD && !isNativeApp() && "serviceWorker" in navigator) {
   window.addEventListener("load", () => {
     navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`).catch(() => {
       // Offline support is an enhancement; an unavailable worker must never

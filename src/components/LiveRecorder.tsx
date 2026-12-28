@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Circle, Square, X } from "lucide-react";
 import type { Point, Trail } from "../types";
 import { formatTime } from "../lib/analysis";
+import { gpsAvailable, isNativeApp, watchGps } from "../lib/gps";
 import { advance, createGates, idleRun, runPoints, startNow, type LiveRun } from "../lib/liveRun";
 import { acceptFix, clearRecording, loadRecording, recordingLabel, saveRecording } from "../lib/recorder";
 import { distance } from "../lib/routeMatch";
@@ -52,7 +53,7 @@ export function LiveRecorder({ scope, trails, initialTrailId, onFinish, onClose 
 
   useEffect(() => {
     if (pending) return;
-    if (!("geolocation" in navigator)) return;
+    if (!gpsAvailable()) return;
     let active = true;
     let wakeLock: WakeLockSentinel | null = null;
     const keepAwake = async () => {
@@ -75,21 +76,12 @@ export function LiveRecorder({ scope, trails, initialTrailId, onFinish, onClose 
       else persist();
     };
     void keepAwake();
-    const watch = navigator.geolocation.watchPosition(
-      (position) => {
+    const stopGps = watchGps(
+      (fix) => {
         setError("");
-        setAccuracy(position.coords.accuracy);
+        setAccuracy(fix.accuracy);
         const before = runRef.current;
-        const point = acceptFix(
-          {
-            latitude: position.coords.latitude,
-            longitude: position.coords.longitude,
-            altitude: position.coords.altitude,
-            accuracy: position.coords.accuracy,
-            timestamp: position.timestamp,
-          },
-          before.points.at(-1),
-        );
+        const point = acceptFix(fix, before.points.at(-1));
         if (!point) return;
         const next = advance(before, point, gatesRef.current);
         runRef.current = next;
@@ -97,20 +89,21 @@ export function LiveRecorder({ scope, trails, initialTrailId, onFinish, onClose 
         if (next.phase !== before.phase) navigator.vibrate?.(next.phase === "finished" ? [200, 100, 200] : 200);
         if (next.phase !== before.phase || Date.now() - savedAt.current >= SAVE_EVERY_MS) persist();
       },
-      (failure) =>
+      (reason) =>
         setError(
-          failure.code === failure.PERMISSION_DENIED
-            ? "Sem permissão para usar a localização. Autoriza-a nas definições do browser."
-            : "O GPS não responde. Vai para céu aberto; a gravação continua quando o sinal voltar.",
+          reason === "lost"
+            ? "O GPS não responde. Vai para céu aberto; a gravação continua quando o sinal voltar."
+            : isNativeApp()
+              ? "Sem permissão para usar a localização. Autoriza-a em Definições → Ghostline → Localização."
+              : "Sem permissão para usar a localização. Autoriza-a nas definições do browser.",
         ),
-      { enableHighAccuracy: true, maximumAge: 0, timeout: 20_000 },
     );
     const tick = window.setInterval(() => setNow(Date.now()), 200);
     document.addEventListener("visibilitychange", onVisibility);
     window.addEventListener("pagehide", persist);
     return () => {
       active = false;
-      navigator.geolocation.clearWatch(watch);
+      stopGps();
       window.clearInterval(tick);
       document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("pagehide", persist);
@@ -213,7 +206,7 @@ export function LiveRecorder({ scope, trails, initialTrailId, onFinish, onClose 
             GPS
           </span>
         </div>
-        {!("geolocation" in navigator) && <p className="lost" role="alert">Este browser não dá acesso ao GPS.</p>}
+        {!gpsAvailable() && <p className="lost" role="alert">Este browser não dá acesso ao GPS.</p>}
         {error && <p className="lost" role="alert">{error}</p>}
       </div>
       <div className="live-recorder-actions">
@@ -226,7 +219,7 @@ export function LiveRecorder({ scope, trails, initialTrailId, onFinish, onClose 
             {!finished && <Square size={18} />} {finished ? "Rever e guardar" : "Parar e rever"}
           </button>
         )}
-        <small className="muted">Mantém o ecrã ligado durante a descida.</small>
+        <small className="muted">{isNativeApp() ? "Podes bloquear o ecrã e guardar o telemóvel." : "Mantém o ecrã ligado durante a descida."}</small>
       </div>
     </main>
   );

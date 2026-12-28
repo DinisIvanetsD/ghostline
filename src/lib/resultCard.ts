@@ -1,3 +1,5 @@
+import { isNativeApp } from "./gps";
+import { saveFile } from "./saveFile";
 import type { Telemetry } from "../types";
 import { formatDelta, formatTime } from "./analysis";
 import { traceSegments } from "./traceColors";
@@ -124,7 +126,7 @@ export async function renderResultCard(input: ResultCardInput): Promise<Blob> {
 /** Share through the phone's share sheet when possible, otherwise download. */
 export async function shareOrDownload(blob: Blob, filename: string, title: string): Promise<"shared" | "downloaded"> {
   const file = new File([blob], filename, { type: "image/png" });
-  if (navigator.canShare?.({ files: [file] })) {
+  if (!isNativeApp() && navigator.canShare?.({ files: [file] })) {
     try {
       await navigator.share({ files: [file], title });
       return "shared";
@@ -133,11 +135,6 @@ export async function shareOrDownload(blob: Blob, filename: string, title: strin
       if (error instanceof DOMException && error.name === "AbortError") return "shared";
     }
   }
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement("a");
-  anchor.href = url;
-  anchor.download = filename;
-  anchor.click();
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-  return "downloaded";
+  await saveFile(blob, filename);
+  return isNativeApp() ? "shared" : "downloaded";
 }

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Circle } from "lucide-react";
+import { gpsAvailable, isNativeApp } from "../lib/gps";
 import type { Point } from "../types";
 import { clearRecording, loadRecording, recordingLabel } from "../lib/recorder";
 
@@ -14,7 +15,7 @@ interface Props {
 /** Entry to the live recorder, plus any recording that was never saved. */
 export function RunRecorder({ scope, disabled, onStart, onRecover }: Props) {
   const [recovered, setRecovered] = useState<Point[]>(() => loadRecording(scope));
-  if (typeof navigator === "undefined" || !("geolocation" in navigator)) return null;
+  if (!gpsAvailable()) return null;
   return (
     <div className="run-recorder">
       <div className="run-recorder-head">
@@ -24,7 +25,8 @@ export function RunRecorder({ scope, disabled, onStart, onRecover }: Props) {
         </button>
       </div>
       <small className="muted">
-        O tempo arranca na partida e para na chegada. O ecrã tem de ficar ligado.
+        O tempo arranca na partida e para na chegada.{" "}
+        {isNativeApp() ? "Podes bloquear o ecrã." : "O ecrã tem de ficar ligado."}
       </small>
       {recovered.length > 1 && (
         <p className="import-trail-note" role="status">

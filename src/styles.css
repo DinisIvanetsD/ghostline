@@ -1983,7 +1983,7 @@ td small {
   .sidebar-bottom {
     position: absolute;
     right: 16px;
-    top: 13px;
+    top: calc(13px + env(safe-area-inset-top));
   }
   .profile-link {
     border: 0;
@@ -2003,9 +2003,9 @@ td small {
     margin: 0;
   }
   .topbar {
-    height: calc(60px + env(safe-area-inset-top));
-    padding: env(safe-area-inset-top) 18px 0;
-    min-height: calc(60px + env(safe-area-inset-top));
+    height: 60px;
+    padding: 0 18px;
+    min-height: 60px;
   }
   .breadcrumb {
     font-size: 11px;
@@ -4500,14 +4500,14 @@ h1 { text-transform: uppercase; }
 @media (max-width: 700px) {
   .record-fab { display: inline-flex; position: fixed; z-index: 1000; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom)); min-height: 52px; padding: 0 22px; border-radius: 26px; font-size: 16px; box-shadow: 0 4px 18px rgba(0, 0, 0, .55); }
   .record-fab svg { fill: currentColor; }
-  main:not(.live-recorder) { padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
+  .main-shell > main { padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
   .topbar .topbar-import { background: transparent; border: 1px solid #3a4254; color: var(--text); }
 
   .run-result { flex-direction: column; align-items: flex-start; gap: 10px; margin: 0 0 14px; padding: 16px; }
   .goal-panel { order: 1; align-self: stretch; }
 
   /* The run time belongs on the first screen. */
-  main:not(.live-recorder) { padding-top: 12px; }
+  .main-shell > main { padding-top: 12px; }
   .analysis-grid { gap: 12px; }
   .trail-hero { min-height: 0; margin: 0 0 6px; padding: 14px; gap: 10px; }
   .trail-rail { gap: 8px; margin: 0; padding: 4px 0 6px; }
@@ -4526,3 +4526,6 @@ h1 { text-transform: uppercase; }
   .history-panel tbody tr:not(.row-open) td:nth-child(4), .history-panel tbody tr:not(.row-open) td:nth-child(7) { display: none; }
   .row-more { display: inline-flex; position: absolute; top: 9px; right: -4px; width: 44px; height: 44px; border: 0; background: none; }
 }
+
+/* A slow press, such as with gloves, must press the button and not select its label. */
+button { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }

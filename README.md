@@ -57,6 +57,10 @@ Browser tests use installed Google Chrome locally. CI uses Playwright Chromium: 
 
 The public build is published at [dinisivanetsd.github.io/ghostline](https://dinisivanetsd.github.io/ghostline/). Open it in Safari, tap **Share**, choose **Add to Home Screen**, keep the `GHOSTLINE.` name, and tap **Add**. The app opens in standalone mode and keeps the rider's local workspace on that iPhone.
 
+## iPhone app
+
+`ios/` wraps the same app with Capacitor and records with the screen locked. The **iPhone app** workflow builds an unsigned `Ghostline.ipa` and records a simulated descent with the simulator locked. Riders sign it with their own Apple ID: see [docs/instalar-no-iphone.md](docs/instalar-no-iphone.md) (in Portuguese). After changing web code, `npm run ios:sync` (Node 24) copies it into the Xcode project.
+
 ## Try the product
 
 1. Open **Run analysis**. The latest Mundial da Santa Marta run is compared against its automatically selected Personal Best.

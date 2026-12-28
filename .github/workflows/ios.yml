@@ -1,0 +1,76 @@
+name: iPhone app
+on:
+  push:
+    branches: [main, "claude/ghostline-ios"]
+    paths: ["src/**", "ios/**", "public/**", "tests/ios/**", "package-lock.json", "capacitor.config.ts", "vite.config.ts", ".github/workflows/ios.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  ipa:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run ios:sync
+      # Unsigned on purpose: the rider signs it with their own Apple ID when installing.
+      - name: Build for iPhone
+        run: |
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -sdk iphoneos \
+            -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO \
+            CURRENT_PROJECT_VERSION=${{ github.run_number }} build -quiet
+          mkdir Payload
+          cp -R build/Build/Products/Release-iphoneos/App.app Payload/
+          zip -qry Ghostline.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Ghostline-iPhone
+          path: Ghostline.ipa
+          if-no-files-found: error
+  simulator:
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run ios:sync
+      - name: Start an iPhone simulator
+        run: |
+          id=$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name | startswith("iPhone"))][0].udid')
+          xcrun simctl boot "$id"
+          echo "SIMULATOR=$id" >> "$GITHUB_ENV"
+      - name: Build for the simulator
+        run: |
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator \
+            -destination "id=$SIMULATOR" -derivedDataPath build build -quiet
+      - name: Install Maestro
+        run: |
+          curl -fsSL https://get.maestro.mobile.dev | bash
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+      - name: Record a locked-screen descent
+        env:
+          # Busy runners need longer than the default two minutes.
+          MAESTRO_DRIVER_STARTUP_TIMEOUT: 360000
+          MAESTRO_CLI_NO_ANALYTICS: 1
+        run: |
+          xcrun simctl bootstatus "$SIMULATOR"
+          tests/ios/simulate.sh build/Build/Products/Debug-iphonesimulator/App.app
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: simulator-screens
+          path: |
+            *.png
+            ~/.maestro/tests/**

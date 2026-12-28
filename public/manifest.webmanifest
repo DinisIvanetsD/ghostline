@@ -8,5 +8,15 @@
   "background_color": "#101311",
   "theme_color": "#101311",
   "lang": "pt-PT",
-  "categories": ["sports", "utilities"]
+  "categories": [
+    "sports",
+    "utilities"
+  ],
+  "icons": [
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
 }
